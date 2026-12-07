@@ -338,7 +338,7 @@ async function loadSamples() {
     samples = await (await fetch("samples/index.json")).json();
   } catch { samples = []; }
   $("#samples").innerHTML = samples.map((s, i) =>
-    `<button class="btn small" data-sample="${i}" style="justify-content:flex-start">${esc(s.title)} <span class="muted">· ${s.files.length} scans</span></button>`).join("");
+    `<button class="btn small" data-sample="${i}">${esc(s.title)} <span class="muted">· ${s.files.length} scans</span></button>`).join("");
 }
 $("#samples").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-sample]");
@@ -367,9 +367,9 @@ $("#samples").addEventListener("click", async (e) => {
 // ------------------------------------------------------------------ results
 function verdict(skew) {
   const a = Math.abs(skew);
-  if (a < 0.02) return '<span class="chip ok">Below 0.02°: no correction needed</span>';
-  if (a < 0.05) return '<span class="chip info">0.02–0.05°: correction optional</span>';
-  return '<span class="chip warn">Above 0.05°: correction recommended</span>';
+  if (a < 0.02) return "Below 0.02°: no correction needed.";
+  if (a < 0.05) return "0.02–0.05°: correction optional.";
+  return "Above 0.05°: correction recommended.";
 }
 
 function renderResults() {
@@ -377,7 +377,7 @@ function renderResults() {
   const R = state.result;
   if (!R) { root.innerHTML = ""; return; }
   if (!R.ok) {
-    root.innerHTML = `<div class="card stack"><h2>No measurement</h2>${imageErrors(R.images)}</div>`;
+    root.innerHTML = `<div class="stack"><h2>No measurement</h2>${imageErrors(R.images)}</div>`;
     return;
   }
   const c = R.combined;
@@ -392,59 +392,79 @@ function renderResults() {
   const lean = Math.abs(skew) < 0.02 ? `${A} and ${B} are square to within the measurement uncertainty.`
     : B === "Z" ? `The Z axis leans toward ${side}${A}, so tall parts lean that way as they rise.`
     : `The ${B} axis leans toward ${side}${A}. Corners at +${A}+${B} and −${A}−${B} are ${skew < 0 ? "acute" : "obtuse"}.`;
+  // title block: what was measured, and how
+  const r0 = okImgs[0].result;
+  const refName = R.mode === "scan" ? "Scanner" : r0.reference === "screen" ? "Screen" : "Sheet";
+  const method = R.mode === "scan" ? `Flatbed scan${r0.dpi ? `, ${fx(r0.dpi, 0)} dpi` : ""}` : `Phone photo, ${r0.reference === "screen" ? "tablet reference" : "paper sheet"}`;
+  const spec = R.plate && typeof R.plate === "object" ? R.plate : null;
+  const plateName = planeOf(R) !== "xy" ? "Cube wall" : spec ? (spec.rim ? "Thin-rim" : "Standard")
+    : { standard: "Standard", cubewall: "Cube wall" }[$("#optPlate").value] || "Thin-rim";
+  const plateText = plateName + (spec && spec.n && spec.pitch ? `, ${spec.n} × ${spec.n} holes, ${spec.pitch} mm pitch` : "");
+  const cell = (k, v) => `<div><span class="label">${k}</span><span>${v}</span></div>`;
 
   root.innerHTML = `
+    <div class="titleblock">
+      ${cell("Report", `${A}${B} angle`)}
+      ${state.sample ? cell("Sample", esc(state.sample.title)) : ""}
+      ${cell("Method", esc(method))}
+      ${cell("Images", `${okImgs.length}, ${c.reversal ? "plate turned 90°" : "one position"}`)}
+      ${cell("Plate", esc(plateText))}
+    </div>
     ${banner}
-    <div class="card readout">
+
+    <div class="readout">
       <div class="angle">
         <span class="label">${A}${B} angle</span>
-        <div class="row" style="align-items:baseline;gap:4px 12px"><div class="big">${fx(c.theta, 3)}°</div><span class="pm num">± ${fx(c.theta_std, 3)}°</span></div>
-        <div class="row">${verdict(skew)}${c.reversal ? '<span class="chip ok">90° turn: scanner error removed</span>' : '<span class="chip warn">No 90° turn</span>'}</div>
-        <p class="note">${lean}</p>
-      </div>
-      <div class="facts">
-        <div class="fact"><div class="label">Skew</div><div class="v">${sgn(skew, 3)}°</div><div class="s">from a perfect 90°</div></div>
-        <div class="fact"><div class="label">${A} drift</div><div class="v">${fx(Math.abs(per100), 2)} mm</div><div class="s">per 100 mm of ${B} travel</div></div>
-        <div class="fact"><div class="label">Diagonals</div><div class="v">${fx(Math.abs(diag), 2)} mm</div><div class="s">difference on a 100 mm square</div></div>
-        <div class="fact"><div class="label">${R.mode === "scan" ? "Scanner" : okImgs[0].result.reference === "screen" ? "Screen" : "Sheet"} error</div><div class="v">${c.reversal ? sgn(c.frame_bias_deg, 3) + "°" : "not removed"}</div><div class="s">${c.reversal ? "measured and cancelled" : "add a turned image"}</div></div>
+        <div class="reading"><div class="big">${fx(c.theta, 3)}°</div><span class="pm num">± ${fx(c.theta_std, 3)}°</span></div>
+        <p class="verdict">${verdict(skew)} ${lean}</p>
+        ${c.reversal ? "" : '<div><span class="chip bad">No 90° turn</span></div>'}
       </div>
     </div>
-
-    <div class="grid2">
-      <div class="card">
-        <header><h3>Shape of your ${A}${B} frame</h3><span class="note" id="exag"></span></header>
-        <div id="skewDiagram"></div>
-      </div>
-      <div class="card">
-        <header><h3>Each image</h3></header>
-        <div id="reversalChart"></div>
-        <div class="legend" style="margin-top:8px"><span><i style="background:var(--accent)"></i>Plate at 0° or 180°</span><span><i style="background:var(--mark)"></i>Plate at 90° or 270°</span><span><i style="background:var(--ink);border-radius:2px;height:3px;width:14px;vertical-align:3px"></i>Combined result</span></div>
-        <p class="note" style="margin-top:8px">${c.reversal
-          ? "The two positions disagree by twice the scanner's own squareness error. The combined result sits halfway between them, so that error cancels."
-          : "All images have the plate in the same position, so the scanner's own squareness error is still in this result. Add an image with the plate turned 90°."}</p>
-      </div>
+    <div class="facts">
+      <div class="fact result"><div class="label">Skew</div><div class="v">${sgn(skew, 3)}°</div><div class="s">from a perfect 90°</div></div>
+      <div class="fact"><div class="label">${A} drift</div><div class="v">${fx(Math.abs(per100), 2)} mm</div><div class="s">per 100 mm of ${B} travel</div></div>
+      <div class="fact"><div class="label">Diagonals</div><div class="v">${fx(Math.abs(diag), 2)} mm</div><div class="s">difference on a 100 mm square</div></div>
+      <div class="fact"><div class="label">${refName} error</div><div class="v">${c.reversal ? sgn(c.frame_bias_deg, 3) + "°" : "not removed"}</div><div class="s">${c.reversal ? "measured and cancelled" : "add a turned image"}</div></div>
     </div>
 
     <div class="card">
       <header>
         <h3>Hole fit</h3>
-        <div class="row">
-          <div class="seg" role="group" aria-label="View">
-            <button type="button" data-kind="overlay" aria-pressed="${state.view.kind === "overlay"}">Image overlay</button>
-            <button type="button" data-kind="residual" aria-pressed="${state.view.kind === "residual"}">Residual map</button>
-          </div>
+        <div class="seg" role="group" aria-label="View">
+          <button type="button" data-kind="overlay" aria-pressed="${state.view.kind === "overlay"}">Image overlay</button>
+          <button type="button" data-kind="residual" aria-pressed="${state.view.kind === "residual"}">Residual map</button>
         </div>
       </header>
       <div class="row" style="margin-bottom:12px" id="imgPick">${okImgs.map((im, i) =>
-        `<button type="button" class="btn small" data-img="${i}" style="${i === state.view.image ? "border-color:var(--accent);color:var(--accent)" : ""}">${esc(im.name)}</button>`).join("")}</div>
+        `<button type="button" class="btn small mono" data-img="${i}" aria-pressed="${i === Math.min(state.view.image, okImgs.length - 1)}">${esc(im.name)}</button>`).join("")}</div>
       <div id="viewer"></div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <header><h3>Shape of your ${A}${B} frame</h3><span class="note" id="exag"></span></header>
+        <div id="skewDiagram" style="max-width:420px"></div>
+        <p class="figcap"><b>Fig. 2</b>Red: the measured frame. Dashed: a perfect 90°.</p>
+      </div>
+      <div class="card">
+        <header><h3>Each image</h3></header>
+        <div id="reversalChart"></div>
+        <div class="legend" style="margin-top:10px">
+          <span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="var(--ink)"/></svg>Plate at 0° or 180°</span>
+          <span><svg width="12" height="12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/></svg>Plate at 90° or 270°</span>
+          <span><svg width="16" height="12" aria-hidden="true"><line x1="0" x2="16" y1="6" y2="6" stroke="var(--accent)" stroke-width="2"/></svg>Combined result</span>
+        </div>
+        <p class="figcap"><b>Fig. 3</b>${c.reversal
+          ? "The two positions disagree by twice the scanner's own squareness error. The combined result sits halfway between them, so that error cancels."
+          : "All images have the plate in the same position, so the scanner's own squareness error is still in this result. Add an image with the plate turned 90°."}</p>
+      </div>
     </div>
 
     <div class="grid2">
       <div class="card">
         <header><h3>Scale</h3><span class="note">hole spacing, measured ÷ nominal</span></header>
         <div id="scaleBars"></div>
-        <p class="note" style="margin-top:10px">${R.mode === "photo" && !(okImgs[0].result.sheet_scale && (okImgs[0].result.sheet_scale[0] !== 1 || okImgs[0].result.sheet_scale[1] !== 1))
+        <p class="figcap"><b>Fig. 4</b>${R.mode === "photo" && !(okImgs[0].result.sheet_scale && (okImgs[0].result.sheet_scale[0] !== 1 || okImgs[0].result.sheet_scale[1] !== 1))
           ? (okImgs[0].result.reference === "screen"
             ? "Assumes the tablet's published ppi is exact, which is often true only to about 0.3%. Measure the on-screen 100 mm bar with calipers and enter it for exact scale."
             : "Assumes the reference sheet printed at exactly 100%. Enter your measured sheet spans for exact scale.")
@@ -462,16 +482,16 @@ function renderResults() {
       ${imageErrors(R.images)}
     </div>
 
-    <div class="card">
+    <div class="card stack">
+      <div class="actions">
+        <button class="btn primary" id="goCorrect">Correct with ${fx(c.theta, 4)}°</button>
+        <button class="btn" id="saveTxt">Save report (.txt)</button>
+        <button class="btn" id="saveJson">Save data (.json)</button>
+      </div>
       <details class="report">
         <summary>Full report</summary>
         <pre class="report">${esc(R.report)}</pre>
       </details>
-      <div class="row" style="margin-top:12px">
-        <button class="btn small" id="saveTxt">Save report (.txt)</button>
-        <button class="btn small" id="saveJson">Save data (.json)</button>
-        <button class="btn small primary" id="goCorrect">Correct with ${fx(c.theta, 4)}°</button>
-      </div>
     </div>`;
 
   drawSkew(c.theta, A, B);
@@ -565,15 +585,18 @@ function drawReversal(imgs, c) {
   const dec = Math.max(0, Math.min(4, -Math.floor(Math.log10(step)) + (step / Math.pow(10, Math.floor(Math.log10(step))) === 2.5 ? 1 : 0)));
   let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Angle measured in each image">`;
   for (const t of ticks) s += `<line x1="${ml}" x2="${W - mr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)" stroke-width="1"/><text x="${ml - 8}" y="${y(t) + 4}" text-anchor="end">${t.toFixed(dec)}°</text>`;
-  if (90 > lo && 90 < hi) s += `<line x1="${ml}" x2="${W - mr}" y1="${y(90)}" y2="${y(90)}" stroke="var(--ok)" stroke-dasharray="2 4" stroke-width="1.5"/><text x="${W - mr}" y="${y(90) - 5}" text-anchor="end" style="fill:var(--ok)">square</text>`;
+  if (90 > lo && 90 < hi) s += `<line x1="${ml}" x2="${W - mr}" y1="${y(90)}" y2="${y(90)}" stroke="var(--muted)" stroke-dasharray="2 4" stroke-width="1.5"/><text x="${W - mr}" y="${y(90) - 5}" text-anchor="end">square</text>`;
   s += `<rect x="${ml}" width="${W - ml - mr}" y="${y(c.theta + c.theta_std)}" height="${Math.max(1, y(c.theta - c.theta_std) - y(c.theta + c.theta_std))}" fill="var(--accent-soft)"/>`;
-  s += `<line x1="${ml}" x2="${W - mr}" y1="${y(c.theta)}" y2="${y(c.theta)}" stroke="var(--ink)" stroke-width="2"/>`;
+  s += `<line x1="${ml}" x2="${W - mr}" y1="${y(c.theta)}" y2="${y(c.theta)}" stroke="var(--accent)" stroke-width="2"/>`;
   imgs.forEach((im, i) => {
-    const col = im.result.plate_x_along_frame_x ? "var(--accent)" : "var(--mark)";
+    const col = "var(--ink)";
     const v = vals[i], e = errs[i];
-    s += `<line x1="${x(i)}" x2="${x(i)}" y1="${y(v + e)}" y2="${y(v - e)}" stroke="${col}" stroke-width="2"/>`;
-    s += `<line x1="${x(i) - 6}" x2="${x(i) + 6}" y1="${y(v + e)}" y2="${y(v + e)}" stroke="${col}" stroke-width="2"/><line x1="${x(i) - 6}" x2="${x(i) + 6}" y1="${y(v - e)}" y2="${y(v - e)}" stroke="${col}" stroke-width="2"/>`;
-    s += `<circle cx="${x(i)}" cy="${y(v)}" r="5.5" fill="${col}" stroke="var(--surface)" stroke-width="2"><title>${esc(im.name)}: ${fx(v, 4)}° ± ${fx(e, 4)}</title></circle>`;
+    const tip = `<title>${esc(im.name)}: ${fx(v, 4)}° ± ${fx(e, 4)}</title>`;
+    s += `<line x1="${x(i)}" x2="${x(i)}" y1="${y(v + e)}" y2="${y(v - e)}" stroke="${col}" stroke-width="1.5"/>`;
+    s += `<line x1="${x(i) - 6}" x2="${x(i) + 6}" y1="${y(v + e)}" y2="${y(v + e)}" stroke="${col}" stroke-width="1.5"/><line x1="${x(i) - 6}" x2="${x(i) + 6}" y1="${y(v - e)}" y2="${y(v - e)}" stroke="${col}" stroke-width="1.5"/>`;
+    s += im.result.plate_x_along_frame_x
+      ? `<circle cx="${x(i)}" cy="${y(v)}" r="5" fill="${col}" stroke="var(--paper)" stroke-width="1.5">${tip}</circle>`
+      : `<rect x="${x(i) - 4.5}" y="${y(v) - 4.5}" width="9" height="9" fill="var(--paper)" stroke="${col}" stroke-width="1.5">${tip}</rect>`;
     const room = Math.floor((W - ml - mr) / n / 7);
     const lbl = im.name.length > room ? im.name.slice(0, Math.max(3, room - 4)) + "…" : im.name;
     s += `<text x="${x(i)}" y="${H - mb + 18}" text-anchor="middle">${esc(lbl)}</text>`;
@@ -596,7 +619,7 @@ function drawScale(c, A = "X", B = "Y") {
   [A, B].forEach((ax, i) => {
     const d = devs[i], yc = 14 + i * rowH + 12;
     s += `<text x="4" y="${yc + 5}" class="t-ink" style="font-weight:600;font-size:13px">${ax}</text>`;
-    s += `<rect x="${Math.min(x(0), x(d))}" y="${yc - 7}" width="${Math.max(2, Math.abs(x(d) - x(0)))}" height="14" rx="3" fill="var(--accent)"/>`;
+    s += `<rect x="${Math.min(x(0), x(d))}" y="${yc - 7}" width="${Math.max(2, Math.abs(x(d) - x(0)))}" height="14" fill="var(--ink)"/>`;
     s += `<text x="${W - mr + 10}" y="${yc + 5}" class="t-ink" style="font-size:12px">${fx(100 + d, 3)}%</text>`;
   });
   s += "</svg>";
@@ -665,7 +688,7 @@ function drawViewer() {
     const src = state.overlays[im.name] || im.overlay;
     v.innerHTML = src
       ? `<div class="overlay" id="ovl"><img src="${esc(src)}" alt="Scan of ${esc(im.name)} with every detected hole circled and the fitted axes drawn"></div>
-         <p class="note" style="margin-top:8px">Green circles: holes used. Blue arrows: each hole's distance from the fitted grid, enlarged 100×. Red arrows: the plate's X and Y axes. Click to zoom.</p>`
+         <p class="figcap"><b>Fig. 1</b>Green circles: holes used. Blue arrows: each hole's distance from the fitted grid, enlarged 100×. Red arrows: the plate's X and Y axes. Click to zoom.</p>`
       : '<p class="note">No overlay image for this file.</p>';
     const o = $("#ovl");
     if (o) o.onclick = () => o.classList.toggle("zoom");
@@ -679,31 +702,31 @@ function drawViewer() {
   const X = (mm) => pad + (mm + edge) * sc;
   const Y = (mm) => W - pad - (mm + edge) * sc;
   let s = `<svg class="chart" viewBox="0 0 ${W} ${W + 14}" role="img" aria-label="Residual of each hole from the fitted grid">
-    <defs><marker id="arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker></defs>
-    <rect x="${X(-edge)}" y="${Y(span + edge)}" width="${(span + 2 * edge) * sc}" height="${(span + 2 * edge) * sc}" rx="4" fill="var(--surface-2)" stroke="var(--rule)"/>`;
+    <defs><marker id="arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink)"/></marker></defs>
+    <rect x="${X(-edge)}" y="${Y(span + edge)}" width="${(span + 2 * edge) * sc}" height="${(span + 2 * edge) * sc}" fill="none" stroke="var(--line)"/>`;
   const rms = [];
   h.nom.forEach((p, i) => {
     const [r0, r1] = h.res[i];
     const cx = X(p[0]), cy = Y(p[1]);
     if (h.keep[i]) {
       rms.push(r0 * r0 + r1 * r1);
-      s += `<circle cx="${cx}" cy="${cy}" r="${2 * sc}" fill="var(--surface)" stroke="var(--muted)" stroke-opacity="0.5" stroke-width="1"/>`;
+      s += `<circle cx="${cx}" cy="${cy}" r="${2 * sc}" fill="none" stroke="var(--line)" stroke-width="1"/>`;
       const ex = cx + r0 * gain * sc, ey = cy - r1 * gain * sc;
-      if (Math.hypot(ex - cx, ey - cy) > 1.5) s += `<line x1="${cx}" y1="${cy}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arrR)"><title>${fx(Math.hypot(r0, r1) * 1000, 0)} µm</title></line>`;
-      else s += `<circle cx="${cx}" cy="${cy}" r="1.6" fill="var(--accent)"/>`;
+      if (Math.hypot(ex - cx, ey - cy) > 1.5) s += `<line x1="${cx}" y1="${cy}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="var(--ink)" stroke-width="1.4" marker-end="url(#arrR)"><title>${fx(Math.hypot(r0, r1) * 1000, 0)} µm</title></line>`;
+      else s += `<circle cx="${cx}" cy="${cy}" r="1.6" fill="var(--ink)"/>`;
     } else {
       s += `<circle cx="${cx}" cy="${cy}" r="${2 * sc}" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="1.2"><title>Rejected as an outlier: ${fx(Math.hypot(r0, r1) * 1000, 0)} µm</title></circle>`;
     }
   });
   const bar = 0.05 * gain * sc;
-  s += `<line x1="${X(-edge)}" y1="${W - 10}" x2="${X(-edge) + bar}" y2="${W - 10}" stroke="var(--accent)" stroke-width="2" marker-end="url(#arrR)"/>
+  s += `<line x1="${X(-edge)}" y1="${W - 10}" x2="${X(-edge) + bar}" y2="${W - 10}" stroke="var(--ink)" stroke-width="1.4" marker-end="url(#arrR)"/>
     <text x="${X(-edge) + bar + 8}" y="${W - 6}">50 µm</text>
     <text x="${X(span + edge)}" y="${W - 6}" text-anchor="end">origin hole bottom left · X → · Y ↑</text></svg>`;
   const rmsUm = Math.sqrt(rms.reduce((a, b) => a + b, 0) / Math.max(1, rms.length)) * 1000;
   v.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:6px">
-      <span class="note">Plate seen from above, in its own axes. rms ${fx(rmsUm, 0)} µm. Red holes were rejected as outliers.</span>
+      <span class="figcap" style="margin-top:0"><b>Fig. 1</b>Plate seen from above, in its own axes. rms ${fx(rmsUm, 0)} µm. Red holes were rejected as outliers.</span>
       <label class="row note" for="gain">Arrows ×<span id="gainV" class="num">${gain}</span><input id="gain" type="range" min="50" max="500" step="10" value="${gain}"></label>
-    </div><div style="max-width:560px;margin:0 auto">${s}</div>`;
+    </div><div style="max-width:560px">${s}</div>`;
   $("#gain").oninput = (e) => { state.view.gain = Number(e.target.value); drawViewer(); $("#gain").focus(); };
 }
 
