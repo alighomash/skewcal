@@ -141,19 +141,34 @@ button, select, input { font: inherit; border-radius: 0; }
 .pagehead h2 { font-size: clamp(1.9rem, 3.2vw, 2.8rem); font-weight: 400; line-height: 1.1; letter-spacing: -0.01em; }
 .lede { max-width: 72ch; font-size: 1.07rem; color: var(--body); }
 
-/* ---------- print tab: test objects ---------- */
-.models { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 24px; margin-bottom: 8px; }
-.model { display: flex; flex-direction: column; border-top: 1px solid var(--rule); min-width: 0; }
-.model-img { aspect-ratio: 4 / 3; display: grid; place-items: center; padding: 14px; background: #ececec; }
-.model-img svg { width: 100%; height: 100%; }
-.model-body { display: flex; flex-direction: column; gap: 10px; padding: 16px 0; flex: 1; color: var(--body); }
-.model-body h3 { color: var(--ink); }
-.model-body .btn { margin-top: auto; }
+/* ---------- page heads with one large reading ---------- */
+.pagehead.split { flex-direction: row; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 28px 64px; }
+.pagehead.split.lead { justify-content: flex-start; align-items: center; gap: 28px 56px; }
+.pagehead .headtext { flex: 1 1 440px; min-width: 0; max-width: 720px; display: flex; flex-direction: column; gap: 14px; }
+.pagehead .headfig { flex: 1 1 300px; min-width: 0; max-width: 460px; }
+.reading { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.reading .big { font-family: var(--f-mono); font-size: clamp(3.6rem, 11vw, 10rem); line-height: 0.95; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.reading.huge .big { font-size: clamp(6rem, 17vw, 15rem); line-height: 0.9; }
+.reading .big.empty { color: var(--line); }
+.reading .s { font-size: 0.87rem; color: var(--muted); }
+
+/* ---------- print tab: parts list ---------- */
+.parts { display: flex; flex-direction: column; }
+.part { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px 32px; padding: 28px 0; border-top: 1px solid var(--rule); }
+.part:last-child { border-bottom: 1px solid var(--rule); }
+.part-img { flex: 0 0 150px; }
+.part-img svg { display: block; width: 100%; height: auto; }
+.part-body { flex: 3 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 10px; color: var(--body); }
+.part-body p { max-width: 40em; }
+.part-body strong { font-weight: 500; color: var(--ink); }
+.part-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.part-head h3 { font-size: 1.33rem; color: var(--ink); }
 .tags { display: flex; gap: 6px; flex-wrap: wrap; }
 .tag { padding: 0 6px; border: 1px solid var(--line); font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--body); }
-.stats { display: flex; gap: 4px 16px; flex-wrap: wrap; list-style: none; margin: 0; padding: 10px 0 0; border-top: 1px solid var(--rule); font-family: var(--f-mono); font-size: 13px; color: var(--muted); }
-.stats b { color: var(--ink); font-weight: 400; }
-.sheetbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; }
+.part-specs { flex: 1 1 200px; min-width: 0; list-style: none; margin: 0; padding: 0; font-family: var(--f-mono); font-size: 13px; line-height: 1.7; }
+.part-actions { flex: 0 1 240px; display: flex; flex-wrap: wrap; gap: 8px; }
+.part-actions .btn.small { flex: 1 1 96px; min-height: 44px; }
+.keynote { margin-top: 8px; font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
 
 /* ---------- measure tab ---------- */
 .measure { display: grid; grid-template-columns: 330px minmax(0, 1fr); align-items: start; }
@@ -192,6 +207,7 @@ button, select, input { font: inherit; border-radius: 0; }
 .fact { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .fact .v { font-family: var(--f-mono); font-size: 1.87rem; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fact.result .v { color: var(--accent); }
+.fact.result .v.empty { color: var(--line); }
 .fact .s { font-size: 0.87rem; color: var(--muted); }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
 @media (max-width: 860px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
@@ -281,57 +297,58 @@ ol.steps strong, ul.rules strong, .lede strong, .model-body strong { font-weight
 
   <!-- ===================== 1 PRINT ===================== -->
   <section class="panel" id="panel-print" role="tabpanel" aria-labelledby="tab-print" hidden>
-    <div class="pagehead">
-      <h2>Print a test object</h2>
-      <p class="lede">The same files are on <a href="https://www.printables.com/model/1891628">Printables</a>, where you can also post your prints and results. Each object has holes on an exact 12.5 mm grid. Skewcal finds the centre of every hole, so hole size, flow and elephant's foot don't affect the result. Print it as exported, without rotating it, and with any skew correction turned off.</p>
+    <div class="pagehead split">
+      <div class="headtext">
+        <h2>Print a test object</h2>
+        <p class="lede">The same files are on <a href="https://www.printables.com/model/1891628">Printables</a>, where you can also post your prints and results. Each object has holes on an exact 12.5 mm grid. Skewcal finds the centre of every hole, so hole size, flow and elephant's foot don't affect the result. Print it as exported, without rotating it, and with any skew correction turned off.</p>
+      </div>
+      <div class="reading"><span class="label">Hole grid</span><div class="big">12.5 mm</div><span class="s">the same on every test object</span></div>
     </div>
-    <div class="models">
-      <article class="model">
-        <div class="model-img" id="imgThin"></div>
-        <div class="model-body">
-          <div class="tags"><span class="tag">XY</span><span class="tag">Default</span></div>
-          <h3>Thin-rim test plate</h3>
-          <p class="note">Holes are 4 mm for the first 0.6 mm and widen to 5.6 mm above, so the visible hole edge is the first-layer rim. This reduces the effect of lighting and viewing angle in photographs. Scans are unaffected. Lay it first-layer side down.</p>
-          <ul class="stats"><li><b>114 × 114</b> × 1.6 mm</li><li><b>81</b> holes</li><li>about <b>23 g</b></li></ul>
-          <button class="btn primary" data-model="skewcal_plate">Download STL</button>
+    <div class="parts">
+      <article class="part">
+        <div class="part-img" id="imgThin"></div>
+        <div class="part-body">
+          <div class="part-head"><h3>Thin-rim test plate</h3><div class="tags"><span class="tag">XY</span><span class="tag">Default</span></div></div>
+          <p>Holes are 4 mm for the first 0.6 mm and widen to 5.6 mm above, so the visible hole edge is the first-layer rim. This reduces the effect of lighting and viewing angle in photographs. Scans are unaffected. Lay it first-layer side down.</p>
         </div>
+        <ul class="part-specs"><li>114 × 114 × 1.6 mm</li><li>81 holes</li><li>about 23 g</li></ul>
+        <div class="part-actions"><button class="btn primary" data-model="skewcal_plate">Download STL</button></div>
       </article>
-      <article class="model">
-        <div class="model-img" id="imgCube"></div>
-        <div class="model-body">
-          <div class="tags"><span class="tag">XY</span><span class="tag">XZ</span><span class="tag">YZ</span></div>
-          <h3>Breakaway cube</h3>
-          <p class="note">Four upright hole-grid walls joined by snap-off corner tabs, with the thin-rim plate as the floor. Front and back walls give X–Z, left and right give Y–Z. Each part is labelled on its outer face.</p>
-          <ul class="stats"><li><b>120 × 120 × 118</b> mm</li><li><b>5</b> parts</li><li>about <b>125 g</b></li></ul>
-          <button class="btn primary" data-model="skewcal_cube">Download STL</button>
+      <article class="part">
+        <div class="part-img" id="imgCube"></div>
+        <div class="part-body">
+          <div class="part-head"><h3>Breakaway cube</h3><div class="tags"><span class="tag">XY</span><span class="tag">XZ</span><span class="tag">YZ</span></div></div>
+          <p>Four upright hole-grid walls joined by snap-off corner tabs, with the thin-rim plate as the floor. Front and back walls give X–Z, left and right give Y–Z. Each part is labelled on its outer face.</p>
         </div>
+        <ul class="part-specs"><li>120 × 120 × 118 mm</li><li>5 parts</li><li>about 125 g</li></ul>
+        <div class="part-actions"><button class="btn primary" data-model="skewcal_cube">Download STL</button></div>
       </article>
-      <article class="model">
-        <div class="model-img" id="imgStd"></div>
-        <div class="model-body">
-          <div class="tags"><span class="tag">XY</span><span class="tag">Straight holes</span></div>
-          <h3>Standard test plate</h3>
-          <p class="note">The original design with straight 4 mm holes. Suitable for scanning. Select Plate: Standard when measuring it.</p>
-          <ul class="stats"><li><b>114 × 114</b> × 1.6 mm</li><li><b>81</b> holes</li><li>about <b>24 g</b></li></ul>
-          <button class="btn" data-model="skewcal_plate_standard">Download STL</button>
+      <article class="part">
+        <div class="part-img" id="imgStd"></div>
+        <div class="part-body">
+          <div class="part-head"><h3>Standard test plate</h3><div class="tags"><span class="tag">XY</span><span class="tag">Straight holes</span></div></div>
+          <p>The original design with straight 4 mm holes. Suitable for scanning. Select Plate: Standard when measuring it.</p>
         </div>
+        <ul class="part-specs"><li>114 × 114 × 1.6 mm</li><li>81 holes</li><li>about 24 g</li></ul>
+        <div class="part-actions"><button class="btn" data-model="skewcal_plate_standard">Download STL</button></div>
       </article>
-      <article class="model">
-        <div class="model-img" id="imgSheet"></div>
-        <div class="model-body">
-          <div class="tags"><span class="tag">Photo reference</span></div>
-          <h3>Reference sheet</h3>
-          <p class="note">Marker ring for photographs when no tablet is available. Print at <strong>100% / Actual size</strong> and measure the two arrowed spans; printers rarely reproduce paper scale exactly. Use the dark-window version for light-coloured plates.</p>
-          <div class="sheetbtns" id="sheetButtons">
-            <button class="btn small" data-sheet="letter">Letter</button>
-            <button class="btn small" data-sheet="letter_dark">Letter, dark</button>
-            <button class="btn small" data-sheet="a4">A4</button>
-            <button class="btn small" data-sheet="a4_dark">A4, dark</button>
-          </div>
+      <article class="part">
+        <div class="part-img" id="imgSheet"></div>
+        <div class="part-body">
+          <div class="part-head"><h3>Reference sheet</h3><div class="tags"><span class="tag">Photo reference</span></div></div>
+          <p>Marker ring for photographs when no tablet is available. Print at <strong>100% / Actual size</strong> and measure the two arrowed spans; printers rarely reproduce paper scale exactly. Use the dark-window version for light-coloured plates.</p>
+        </div>
+        <ul class="part-specs"><li>PDF</li><li>Letter or A4</li><li>light or dark window</li></ul>
+        <div class="part-actions" id="sheetButtons">
+          <button class="btn small" data-sheet="letter">Letter</button>
+          <button class="btn small" data-sheet="letter_dark">Letter, dark</button>
+          <button class="btn small" data-sheet="a4">A4</button>
+          <button class="btn small" data-sheet="a4_dark">A4, dark</button>
         </div>
       </article>
     </div>
-    <div class="guide">
+    <p class="keynote">Red: origin markers. They must end up at the front left of the bed.</p>
+    <div class="guide" style="margin-top:32px">
       <div class="card stack">
         <h3>Slicing rules</h3>
         <ul class="rules">
@@ -354,11 +371,15 @@ ol.steps strong, ul.rules strong, .lede strong, .model-body strong { font-weight
 
   <!-- ===================== 2 CAPTURE ===================== -->
   <section class="panel" id="panel-capture" role="tabpanel" aria-labelledby="tab-capture" hidden>
-    <div class="pagehead">
-      <h2>Capture images</h2>
-      <p class="lede">Take at least two images with the object <strong>turned 90° between them</strong>. Neither a scanner nor a reference sheet is exactly square; turning the object reverses the sign of that error relative to the printer's, so the two can be separated.</p>
+    <div class="pagehead split lead">
+      <div class="reading huge"><span class="label">Turn between images</span><div class="big">90°</div></div>
+      <div class="headtext" style="max-width:560px">
+        <h2>Capture images</h2>
+        <p class="lede">Take at least two images with the object <strong>turned 90° between them</strong>. Neither a scanner nor a reference sheet is exactly square; turning the object reverses the sign of that error relative to the printer's, so the two can be separated.</p>
+      </div>
+      <div class="headfig" id="turnDrawing"></div>
     </div>
-    <div class="card" style="margin-bottom:20px">
+    <div class="card">
       <header><h3>Methods compared</h3><span class="note">Measured on one Prusa MINI+, two images each. Results depend on print quality.</span></header>
       <div class="table-wrap">
         <table>
@@ -375,7 +396,6 @@ ol.steps strong, ul.rules strong, .lede strong, .model-body strong { font-weight
     <div class="guide">
       <div class="card stack">
         <header><h3>Flatbed scanner</h3></header>
-        <div id="turnDrawing"></div>
         <ol class="steps">
           <li>Lay the plate on the glass near the middle, either side down.</li>
           <li>Scan at <strong>600 dpi</strong>, greyscale or colour. Save as <strong>TIFF or PNG</strong> so the resolution is stored in the file.</li>
@@ -489,12 +509,15 @@ ol.steps strong, ul.rules strong, .lede strong, .model-body strong { font-weight
 
   <!-- ===================== 4 CORRECT ===================== -->
   <section class="panel" id="panel-correct" role="tabpanel" aria-labelledby="tab-correct" hidden>
-    <div class="pagehead">
-      <h2>Apply the correction</h2>
-      <p class="lede">If your firmware supports skew compensation (for example Klipper's <code>SET_SKEW</code>, or Marlin's <code>M852</code> when enabled), you can enter the measured angle there. Otherwise the G-code can be corrected: each X/Y coordinate is transformed by the inverse of the measured skew about the bed centre, arcs are converted to short line segments, and X–Z / Y–Z corrections shift X and Y in proportion to height. Z values are not changed.</p>
+    <div class="pagehead split">
+      <div class="headtext">
+        <h2>Apply the correction</h2>
+        <p class="lede">If your firmware supports skew compensation (for example Klipper's <code>SET_SKEW</code>, or Marlin's <code>M852</code> when enabled), you can enter the measured angle there. Otherwise the G-code can be corrected: each X/Y coordinate is transformed by the inverse of the measured skew about the bed centre, arcs are converted to short line segments, and X–Z / Y–Z corrections shift X and Y in proportion to height. Z values are not changed.</p>
+      </div>
+      <div class="reading"><span class="label">XY angle to apply</span><div class="big" id="corBig">–</div><span class="s" id="corSource"></span></div>
     </div>
-    <div class="card stack" style="margin-bottom:20px">
-      <div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+    <div class="card stack">
+      <div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));align-items:end">
         <div class="field"><label for="corAngle">XY angle, °</label><input id="corAngle" type="number" step="0.0001" min="87" max="93"></div>
         <div class="field"><label for="corXz">XZ angle, ° (cube)</label><input id="corXz" type="number" step="0.0001" min="87" max="93" placeholder="90"></div>
         <div class="field"><label for="corYz">YZ angle, ° (cube)</label><input id="corYz" type="number" step="0.0001" min="87" max="93" placeholder="90"></div>
@@ -507,8 +530,8 @@ ol.steps strong, ul.rules strong, .lede strong, .model-body strong { font-weight
           </select>
         </div>
         <div class="field" id="corCustomWrap" hidden><label for="corCustom">Bed centre x,y in mm</label><input id="corCustom" type="text" placeholder="110,110"></div>
+        <div class="fact result"><div class="label">Skew to remove</div><div class="v" id="corSkew">–</div></div>
       </div>
-      <p class="note" id="corSource"></p>
     </div>
     <div class="guide">
       <div class="card stack">

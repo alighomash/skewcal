@@ -802,6 +802,12 @@ document.addEventListener("click", async (e) => {
 
 function updateCmd() {
   updateFirmware();
+  // the one large reading on the Correct tab, and the skew it removes
+  const xy = corAngle();
+  $("#corBig").textContent = `${(xy == null ? 90 : xy).toFixed(4)}°`;
+  $("#corBig").classList.toggle("empty", xy == null);
+  $("#corSkew").textContent = xy == null ? "none yet" : `${sgn(xy - 90, 4)}°`;
+  $("#corSkew").classList.toggle("empty", xy == null);
   const c = corCentre();
   const centre = c && !(c[0] === 90 && c[1] === 90) ? ` --center ${c[0]},${c[1]}` : "";
   $("#cmdLine").textContent = state.os === "mac"
@@ -852,25 +858,24 @@ async function correctGcode(file) {
 }
 
 // ------------------------------------------------------------------ print / capture drawings
-const PLASTIC = "#2a2a2a", PLASTIC_HI = "#3a3a3a", PLASTIC_SIDE = "#202020", LIGHT = "#f4f4f4";   // holes are lit from behind
+// Line drawings built from the real geometry: outlines in the control-border grey, holes in ink,
+// and the origin markers in red. Faces are filled with the page colour so nearer ones hide farther ones.
 function plateSvg(rot = 0, size = 150, opts = {}) {
   const n = 9, pitch = 12.5, edge = 7, span = 100, total = span + 2 * edge;
   const s = size / total;
-  let g = `<rect x="0" y="0" width="${size}" height="${size}" rx="${3 * s}" fill="${PLASTIC}"/>`;
+  let g = `<rect x="0.5" y="0.5" width="${size - 1}" height="${size - 1}" fill="none" stroke="var(--line)"/>`;
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
     const cx = ((edge + i * pitch) * s).toFixed(1), cy = (size - (edge + j * pitch) * s).toFixed(1);
-    if (opts.cone) g += `<circle cx="${cx}" cy="${cy}" r="${(2.8 * s).toFixed(2)}" fill="${PLASTIC_HI}"/>`;
-    g += `<circle cx="${cx}" cy="${cy}" r="${(2 * s).toFixed(2)}" fill="${LIGHT}"/>`;
+    if (opts.cone) g += `<circle cx="${cx}" cy="${cy}" r="${(2.8 * s).toFixed(2)}" fill="none" stroke="var(--line)" stroke-width="0.6"/>`;
+    g += `<circle cx="${cx}" cy="${cy}" r="${(2 * s).toFixed(2)}" fill="none" stroke="var(--ink)" stroke-width="0.9"/>`;
   }
   // marker holes: X marker between (0,0) and (1,0); Y pair between (0,0) and (0,1)
-  g += `<circle cx="${((edge + 6.25) * s).toFixed(1)}" cy="${(size - edge * s).toFixed(1)}" r="${1.2 * s}" fill="var(--accent)"/>`;
-  for (const dy of [-1.75, 1.75]) g += `<circle cx="${(edge * s).toFixed(1)}" cy="${(size - (edge + 6.25 + dy) * s).toFixed(1)}" r="${1.2 * s}" fill="var(--accent)"/>`;
+  g += `<circle cx="${((edge + 6.25) * s).toFixed(1)}" cy="${(size - edge * s).toFixed(1)}" r="${(1.2 * s).toFixed(2)}" fill="var(--accent)"/>`;
+  for (const dy of [-1.75, 1.75]) g += `<circle cx="${(edge * s).toFixed(1)}" cy="${(size - (edge + 6.25 + dy) * s).toFixed(1)}" r="${(1.2 * s).toFixed(2)}" fill="var(--accent)"/>`;
   return `<g transform="rotate(${rot} ${size / 2} ${size / 2})">${g}</g>`;
 }
 function plateCardSvg(cone) {
-  return `<svg viewBox="0 0 220 165" role="img" aria-label="${cone ? "Thin-rim" : "Standard"} test plate, top view; the small orange holes mark the origin">
-    <g transform="translate(40 4)">${plateSvg(0, 140, { cone })}</g>
-    <text x="110" y="160" text-anchor="middle" style="font:600 10px var(--f-body);fill:#6b6b6b">orange: origin markers, front left</text></svg>`;
+  return `<svg viewBox="0 0 150 150" role="img" aria-label="${cone ? "Thin-rim" : "Standard"} test plate, top view; the small red holes mark the origin">${plateSvg(0, 150, { cone })}</svg>`;
 }
 function cubeSvg() {
   // isometric view from the front right of the open box: inner faces of the back and
@@ -878,40 +883,37 @@ function cubeSvg() {
   const S = 120.4, H = 118, t = 2.2, c = Math.cos(Math.PI / 6), sn = 0.5, k = 0.9;
   const P = (x, y, z) => [(x + y) * c * k + 8, (x - y) * sn * k - z * k + 214];
   const f = (v) => v.toFixed(1);
-  const poly = (pts, fill) => `<polygon points="${pts.map((p) => P(...p).map(f).join(",")).join(" ")}" fill="${fill}"/>`;
-  const hole = (x, y, z, rot, op) => {
+  const poly = (pts) => `<polygon points="${pts.map((p) => P(...p).map(f).join(",")).join(" ")}" fill="var(--paper)" stroke="var(--line)" stroke-linejoin="round"/>`;
+  const hole = (x, y, z, rot, far) => {
     const [hx, hy] = P(x, y, z);
-    return `<ellipse cx="${f(hx)}" cy="${f(hy)}" rx="${(2 * c * k).toFixed(2)}" ry="2" fill="${LIGHT}" opacity="${op}" transform="rotate(${rot} ${f(hx)} ${f(hy)})"/>`;
+    return `<ellipse cx="${f(hx)}" cy="${f(hy)}" rx="${(2 * c * k).toFixed(2)}" ry="2" fill="none" stroke="${far ? "var(--line)" : "var(--ink)"}" stroke-width="${far ? 0.5 : 0.8}" transform="rotate(${rot} ${f(hx)} ${f(hy)})"/>`;
   };
   let g = "";
-  g += poly([[t, S - t, 0], [S - t, S - t, 0], [S - t, S - t, H], [t, S - t, H]], "#4b4b4b");     // back wall, inside
-  g += poly([[t, t, 0], [t, S - t, 0], [t, S - t, H], [t, t, H]], "#555555");                     // left wall, inside
+  g += poly([[t, S - t, 0], [S - t, S - t, 0], [S - t, S - t, H], [t, S - t, H]]);     // back wall, inside
+  g += poly([[t, t, 0], [t, S - t, 0], [t, S - t, H], [t, t, H]]);                     // left wall, inside
   for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
     const a = 9 + 12.5 * i, z = 9 + 12.5 * j;
-    g += hole(a, S - t, z, -30, 0.55) + hole(t, a, z, 30, 0.6);
+    g += hole(a, S - t, z, -30, true) + hole(t, a, z, 30, true);
   }
-  g += poly([[0, 0, H], [S, 0, H], [S, t, H], [0, t, H]], "#6a6a6a");                             // rims
-  g += poly([[S - t, 0, H], [S, 0, H], [S, S, H], [S - t, S, H]], "#6a6a6a");
-  g += poly([[0, S - t, H], [S, S - t, H], [S, S, H], [0, S, H]], "#6a6a6a");
-  g += poly([[0, 0, H], [t, 0, H], [t, S, H], [0, S, H]], "#6a6a6a");
-  g += poly([[0, 0, 0], [S, 0, 0], [S, 0, H], [0, 0, H]], PLASTIC);                               // front, outside
-  g += poly([[S, 0, 0], [S, S, 0], [S, S, H], [S, 0, H]], PLASTIC_SIDE);                          // right, outside
+  g += poly([[0, 0, H], [S, 0, H], [S, t, H], [0, t, H]]);                             // rims
+  g += poly([[S - t, 0, H], [S, 0, H], [S, S, H], [S - t, S, H]]);
+  g += poly([[0, S - t, H], [S, S - t, H], [S, S, H], [0, S, H]]);
+  g += poly([[0, 0, H], [t, 0, H], [t, S, H], [0, S, H]]);
+  g += poly([[0, 0, 0], [S, 0, 0], [S, 0, H], [0, 0, H]]);                             // front, outside
+  g += poly([[S, 0, 0], [S, S, 0], [S, S, H], [S, 0, H]]);                             // right, outside
   for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
     const a = 9 + 12.5 * i, z = 9 + 12.5 * j;
-    g += hole(a, 0, z, 30, 1) + hole(S, a, z, -30, 0.9);
+    g += hole(a, 0, z, 30, false) + hole(S, a, z, -30, false);
   }
-  const [tx, ty] = P(3, 0, 112), [ux, uy] = P(S, 3, 112);
-  g += `<text transform="matrix(${c} ${sn} 0 1 ${f(tx)} ${f(ty)})" style="font:800 7px var(--f-body);fill:#d9d9d9">FRONT XZ ↑</text>`;
-  g += `<text transform="matrix(${c} ${-sn} 0 1 ${f(ux)} ${f(uy)})" style="font:800 7px var(--f-body);fill:#bdbdbd">RIGHT YZ ↑</text>`;
-  return `<svg viewBox="0 0 220 250" role="img" aria-label="Breakaway cube: an open box of four labelled hole-grid walls, with the floor plate inside">${g}</svg>`;
+  return `<svg viewBox="0 0 204 222" role="img" aria-label="Breakaway cube: an open box of four hole-grid walls, with the floor plate inside">${g}</svg>`;
 }
 function sheetSvg() {
-  let g = `<rect x="55" y="8" width="110" height="142" rx="2" fill="#fff" stroke="var(--rule)"/>`;
-  for (let i = 0; i < 9; i++) for (const y of [16, 26, 128, 138]) g += `<rect x="${66 + i * 10}" y="${y}" width="7" height="7" fill="#111"/>`;
-  for (let j = 0; j < 8; j++) for (const x of [66, 146]) g += `<rect x="${x}" y="${36 + j * 11.5}" width="7" height="7" fill="#111"/>`;
-  g += `<rect x="82" y="44" width="56" height="56" rx="2" fill="${PLASTIC}"/>`;
-  for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) g += `<circle cx="${89 + i * 10.5}" cy="${51 + j * 10.5}" r="2" fill="#fff"/>`;
-  return `<svg viewBox="0 0 220 158" role="img" aria-label="Reference sheet: a ring of square markers around the plate">${g}</svg>`;
+  let g = `<rect x="20.5" y="0.5" width="110" height="142" fill="none" stroke="var(--line)"/>`;
+  for (let i = 0; i < 9; i++) for (const y of [8, 18, 120, 130]) g += `<rect x="${31 + i * 10}" y="${y}" width="7" height="7" fill="var(--muted)"/>`;
+  for (let j = 0; j < 8; j++) for (const x of [31, 111]) g += `<rect x="${x}" y="${28 + j * 11.5}" width="7" height="7" fill="var(--muted)"/>`;
+  g += `<rect x="47.5" y="36.5" width="56" height="56" fill="none" stroke="var(--ink)"/>`;
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) g += `<circle cx="${54.5 + i * 10.5}" cy="${43.5 + j * 10.5}" r="2" fill="none" stroke="var(--ink)" stroke-width="0.8"/>`;
+  return `<svg viewBox="0 0 150 143" role="img" aria-label="Reference sheet: a ring of square markers around the plate">${g}</svg>`;
 }
 function drawGuides() {
   $("#imgThin").innerHTML = plateCardSvg(true);
@@ -919,14 +921,14 @@ function drawGuides() {
   $("#imgCube").innerHTML = cubeSvg();
   $("#imgSheet").innerHTML = sheetSvg();
   const s2 = 120;
-  $("#turnDrawing").innerHTML = `<svg class="chart" viewBox="0 0 380 ${s2 + 46}" role="img" aria-label="Scan once, turn the plate 90 degrees, scan again">
+  $("#turnDrawing").innerHTML = `<svg class="chart" viewBox="0 0 380 ${s2 + 40}" role="img" aria-label="Scan once, turn the plate 90 degrees, scan again">
     <defs><marker id="arrT" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker></defs>
     <g transform="translate(20 8)">${plateSvg(0, s2, { cone: true })}</g>
     <g transform="translate(240 8)">${plateSvg(90, s2, { cone: true })}</g>
-    <path d="M 160 60 Q 190 30 222 60" fill="none" stroke="var(--accent)" stroke-width="2.5" marker-end="url(#arrT)"/>
-    <text x="191" y="86" text-anchor="middle" class="t-accent" style="font:700 12px var(--f-body)">turn 90°</text>
-    <text x="80" y="${s2 + 34}" text-anchor="middle" class="t-ink" style="font:700 12px var(--f-body)">Scan 1</text>
-    <text x="300" y="${s2 + 34}" text-anchor="middle" class="t-ink" style="font:700 12px var(--f-body)">Scan 2</text></svg>`;
+    <path d="M 160 60 Q 190 30 222 60" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#arrT)"/>
+    <text x="191" y="86" text-anchor="middle" class="t-ink" style="font-size:12px">turn 90°</text>
+    <text x="80" y="${s2 + 30}" text-anchor="middle" style="font-size:11px">Scan 1</text>
+    <text x="300" y="${s2 + 30}" text-anchor="middle" style="font-size:11px">Scan 2</text></svg>`;
 }
 function syncPlane() { $("#optPlaneWrap").hidden = $("#optPlate").value !== "cubewall"; }
 // remember only the visitor's own choice (samples switch the plate temporarily)
